@@ -34,6 +34,14 @@ router.get(
 );
 
 router.get(
+  '/price-insights',
+  asyncHandler(async (_req, res) => {
+    const insights = await catalogService.priceInsights();
+    sendSuccess(res, insights);
+  }),
+);
+
+router.get(
   '/properties/:id',
   asyncHandler(async (req, res) => {
     const property = await catalogService.getLiveById(param(req.params.id, 'id'));

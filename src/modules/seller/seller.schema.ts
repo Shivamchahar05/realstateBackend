@@ -8,6 +8,7 @@ import {
   FURNISHING_ITEM_KEYS,
   NEARBY_CATEGORIES,
 } from '../../db/property-features.js';
+import { refineSocietyPrice, societyFields } from '../properties/society.js';
 
 const money = z.coerce.number().positive('Price must be greater than 0');
 const area = z.coerce.number().positive().optional();
@@ -35,7 +36,7 @@ const nearbyPlacesSchema = z
   .max(20)
   .optional();
 
-export const sellerCreatePropertySchema = z.object({
+const sellerCreatePropertyObject = z.object({
   title: z.string().trim().min(5).max(200),
   description: z.string().trim().max(5000).optional(),
   propertyType: z.enum(PROPERTY_TYPES),
@@ -62,12 +63,15 @@ export const sellerCreatePropertySchema = z.object({
   furnishingsInventory: furnishingsInventorySchema,
   amenities: amenitiesSchema,
   nearbyPlaces: nearbyPlacesSchema,
+  ...societyFields,
   askingPrice: money,
   estimatedMinPrice: money.optional(),
   estimatedMaxPrice: money.optional(),
 });
 
-export const sellerUpdatePropertySchema = sellerCreatePropertySchema.partial().refine(
+export const sellerCreatePropertySchema = sellerCreatePropertyObject.superRefine(refineSocietyPrice);
+
+export const sellerUpdatePropertySchema = sellerCreatePropertyObject.partial().superRefine(refineSocietyPrice).refine(
   (data) => Object.keys(data).length > 0,
   { message: 'At least one field is required' },
 );

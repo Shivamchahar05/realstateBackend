@@ -48,6 +48,10 @@ export class Property extends Model<
   declare nearbyPlaces: CreationOptional<
     Array<{ name: string; distance: string; category: string }> | null
   >;
+  declare reraNumber: string | null;
+  declare totalTowers: number | null;
+  declare totalUnits: number | null;
+  declare bhkConfigurations: CreationOptional<number[] | null>;
   declare askingPrice: number;
   declare estimatedMinPrice: number | null;
   declare estimatedMaxPrice: number | null;
@@ -150,6 +154,27 @@ Property.init(
       allowNull: true,
       defaultValue: [],
       field: 'nearby_places',
+    },
+    reraNumber: {
+      type: DataTypes.STRING(40),
+      allowNull: true,
+      field: 'rera_number',
+    },
+    totalTowers: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'total_towers',
+    },
+    totalUnits: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'total_units',
+    },
+    bhkConfigurations: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      defaultValue: [],
+      field: 'bhk_configurations',
     },
     askingPrice: {
       type: DataTypes.DECIMAL(14, 2),

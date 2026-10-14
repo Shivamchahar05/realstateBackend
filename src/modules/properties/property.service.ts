@@ -18,6 +18,7 @@ import type {
   CreatePropertyInput,
   UpdatePropertyInput,
 } from './property.schema.js';
+import { applyListingShape } from './society.js';
 
 const staffInclude = [
   { model: User, as: 'seller', attributes: ['id', 'fullName', 'email', 'phone'] },
@@ -56,44 +57,50 @@ export const propertyService = {
       ),
     ]);
 
+    const shaped = applyListingShape(input);
+
     const property = await sequelize.transaction(async (t) => {
       const created = await Property.create(
         {
           propertyCode: slugifyCode('GW'),
-          title: input.title,
-          description: input.description ?? null,
-          propertyType: input.propertyType,
-          city: input.city,
-          locality: input.locality,
-          address: input.address,
-          state: input.state,
-          pincode: input.pincode ?? null,
-          latitude: input.latitude ?? null,
-          longitude: input.longitude ?? null,
-          bhk: input.bhk ?? null,
-          carpetAreaSqft: input.carpetAreaSqft ?? null,
-          builtUpAreaSqft: input.builtUpAreaSqft ?? null,
-          floor: input.floor ?? null,
-          totalFloors: input.totalFloors ?? null,
-          ageYears: input.ageYears ?? null,
-          parkingSpaces: input.parkingSpaces ?? 0,
-          furnishing: input.furnishing ?? 'UNFURNISHED',
-          readyToMove: input.readyToMove ?? true,
-          furnishingsInventory: input.furnishingsInventory ?? [],
-          amenities: input.amenities ?? [],
-          nearbyPlaces: input.nearbyPlaces ?? [],
-          askingPrice: input.askingPrice,
-          estimatedMinPrice: input.estimatedMinPrice ?? null,
-          estimatedMaxPrice: input.estimatedMaxPrice ?? null,
+          title: shaped.title,
+          description: shaped.description ?? null,
+          propertyType: shaped.propertyType,
+          city: shaped.city,
+          locality: shaped.locality,
+          address: shaped.address,
+          state: shaped.state,
+          pincode: shaped.pincode ?? null,
+          latitude: shaped.latitude ?? null,
+          longitude: shaped.longitude ?? null,
+          bhk: shaped.bhk ?? null,
+          carpetAreaSqft: shaped.carpetAreaSqft ?? null,
+          builtUpAreaSqft: shaped.builtUpAreaSqft ?? null,
+          floor: shaped.floor ?? null,
+          totalFloors: shaped.totalFloors ?? null,
+          ageYears: shaped.ageYears ?? null,
+          parkingSpaces: shaped.parkingSpaces ?? 0,
+          furnishing: shaped.furnishing ?? 'UNFURNISHED',
+          readyToMove: shaped.readyToMove ?? true,
+          furnishingsInventory: shaped.furnishingsInventory ?? [],
+          amenities: shaped.amenities ?? [],
+          nearbyPlaces: shaped.nearbyPlaces ?? [],
+          reraNumber: shaped.reraNumber ?? null,
+          totalTowers: shaped.totalTowers ?? null,
+          totalUnits: shaped.totalUnits ?? null,
+          bhkConfigurations: shaped.bhkConfigurations ?? [],
+          askingPrice: shaped.askingPrice,
+          estimatedMinPrice: shaped.estimatedMinPrice ?? null,
+          estimatedMaxPrice: shaped.estimatedMaxPrice ?? null,
           trustScore: null,
           listingStatus: 'DRAFT',
           verificationStatus: 'DRAFT',
           rejectionReason: null,
           lastVerifiedAt: null,
-          sellerId: input.sellerId ?? null,
-          lawyerId: input.lawyerId ?? null,
-          inspectorId: input.inspectorId ?? null,
-          propertyManagerId: input.propertyManagerId ?? null,
+          sellerId: shaped.sellerId ?? null,
+          lawyerId: shaped.lawyerId ?? null,
+          inspectorId: shaped.inspectorId ?? null,
+          propertyManagerId: shaped.propertyManagerId ?? null,
         },
         { transaction: t },
       );
@@ -243,7 +250,7 @@ export const propertyService = {
       ),
     ]);
 
-    await Property.update(input as never, { where: { id } });
+    await Property.update(applyListingShape(input) as never, { where: { id } });
 
     await auditService.log({
       actorId,

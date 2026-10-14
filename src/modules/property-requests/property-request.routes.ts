@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../common/middleware/asyncHandler.js';
-import { authenticate, authorize, staffRoles } from '../../common/middleware/authenticate.js';
+import { authenticate, authorize } from '../../common/middleware/authenticate.js';
 import { validate } from '../../common/middleware/validate.js';
 import { parsePagination } from '../../common/utils/helpers.js';
 import { param } from '../../common/utils/params.js';
@@ -12,6 +12,8 @@ import {
   updatePropertyRequestSchema,
 } from './property-request.schema.js';
 import { propertyRequestService } from './property-request.service.js';
+
+const opsRoles = ['SUPER_ADMIN', 'ADMIN', 'PROPERTY_MANAGER'] as const;
 
 const router = Router();
 
@@ -59,7 +61,7 @@ router.get(
 router.get(
   '/',
   authenticate,
-  authorize(...staffRoles),
+  authorize(...opsRoles),
   validate(listPropertyRequestsSchema, 'query'),
   asyncHandler(async (req, res) => {
     const query = req.query as z.infer<typeof listPropertyRequestsSchema>;
@@ -81,7 +83,7 @@ router.get(
 router.patch(
   '/:id',
   authenticate,
-  authorize(...staffRoles),
+  authorize(...opsRoles),
   validate(updatePropertyRequestSchema),
   asyncHandler(async (req, res) => {
     const item = await propertyRequestService.update(

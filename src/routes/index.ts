@@ -12,6 +12,9 @@ import auditRoutes from '../modules/audit/audit.routes.js';
 import catalogRoutes from '../modules/catalog/catalog.routes.js';
 import sellerRoutes from '../modules/seller/seller.routes.js';
 import propertyRequestRoutes from '../modules/property-requests/property-request.routes.js';
+import savedPropertyRoutes from '../modules/saved-properties/saved-property.routes.js';
+import { blogAdminRoutes, blogPublicRoutes } from '../modules/blog/blog.routes.js';
+import { contactAdminRoutes, contactPublicRoutes } from '../modules/contact/contact.routes.js';
 
 const apiRouter = Router();
 
@@ -19,6 +22,11 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/catalog', catalogRoutes);
 apiRouter.use('/seller', sellerRoutes);
 apiRouter.use('/property-requests', propertyRequestRoutes);
+apiRouter.use('/saved-properties', savedPropertyRoutes);
+apiRouter.use('/blog/admin', blogAdminRoutes);
+apiRouter.use('/blog', blogPublicRoutes);
+apiRouter.use('/contact/admin', contactAdminRoutes);
+apiRouter.use('/contact', contactPublicRoutes);
 apiRouter.use('/users', userRoutes);
 apiRouter.use('/properties', propertyRoutes);
 apiRouter.use('/properties/:propertyId/verifications', verificationRoutes);

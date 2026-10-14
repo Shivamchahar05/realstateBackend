@@ -18,6 +18,9 @@ const envSchema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
   UPLOAD_DIR: z.string().default('uploads'),
   MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
+  /** Same Supabase project as the database. Empty key keeps uploads on local disk. */
+  SUPABASE_URL: z.union([z.string().url(), z.literal('')]).default(''),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
   /** When true, sequelize.sync({ alter: true }) updates tables from models */
   DB_SYNC_ALTER: z
     .enum(['true', 'false'])

@@ -1,29 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import multer from 'multer';
 import { Document, Property, User, VerificationHistory, sequelize } from '../../db/models/index.js';
 import { env } from '../../config/env.js';
 import { NotFoundError, ValidationError } from '../../common/errors/AppError.js';
 import { auditService } from '../audit/audit.service.js';
+import { deleteObject, saveObject } from '../storage/object-storage.js';
 import type { CreateDocumentMeta, ReviewDocumentInput, RequestDocumentInput } from './document.schema.js';
-
-const uploadRoot = path.resolve(process.cwd(), env.UPLOAD_DIR);
-
-if (!fs.existsSync(uploadRoot)) {
-  fs.mkdirSync(uploadRoot, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    const dir = path.join(uploadRoot, 'documents');
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
-  },
-  filename: (_req, file, cb) => {
-    const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}-${safe}`);
-  },
-});
 
 const allowedMime = new Set([
   'application/pdf',
@@ -35,7 +16,7 @@ const allowedMime = new Set([
 ]);
 
 export const documentUpload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: env.MAX_FILE_SIZE_MB * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!allowedMime.has(file.mimetype)) {
@@ -74,7 +55,7 @@ export const documentService = {
       notes: meta.notes ?? null,
       expiresAt: meta.expiresAt ?? null,
       fileName: file.originalname,
-      fileUrl: `/uploads/documents/${file.filename}`,
+      fileUrl: await saveObject('documents', file),
       mimeType: file.mimetype,
       fileSize: file.size,
       version: (latest?.version ?? 0) + 1,
@@ -265,9 +246,11 @@ export const documentService = {
     });
 
     if (existing.status === 'MISSING' && existing.fileSize === 0) {
+      const previousUrl = existing.fileUrl;
+      const fileUrl = await saveObject('documents', file);
       await existing.update({
         fileName: file.originalname,
-        fileUrl: `/uploads/documents/${file.filename}`,
+        fileUrl,
         mimeType: file.mimetype,
         fileSize: file.size,
         status: 'PENDING',
@@ -278,6 +261,7 @@ export const documentService = {
           ? `Seller uploaded in response to request. Prior note: ${existing.notes}`
           : 'Seller uploaded requested document',
       });
+      if (previousUrl && previousUrl !== fileUrl) await deleteObject(previousUrl);
 
       await auditService.log({
         actorId,
@@ -293,10 +277,12 @@ export const documentService = {
     }
 
     if (existing.status === 'REJECTED' || existing.status === 'PENDING') {
+      const previousUrl = existing.fileUrl;
       const nextVersion = (latest?.version ?? existing.version) + 1;
+      const fileUrl = await saveObject('documents', file);
       await existing.update({
         fileName: file.originalname,
-        fileUrl: `/uploads/documents/${file.filename}`,
+        fileUrl,
         mimeType: file.mimetype,
         fileSize: file.size,
         version: nextVersion,
@@ -306,6 +292,7 @@ export const documentService = {
         reviewedAt: null,
         notes: `Re-upload after review (v${nextVersion})`,
       });
+      if (previousUrl && previousUrl !== fileUrl) await deleteObject(previousUrl);
 
       await auditService.log({
         actorId,
@@ -327,7 +314,7 @@ export const documentService = {
       notes: `Re-upload after ${existing.status.toLowerCase()}`,
       expiresAt: null,
       fileName: file.originalname,
-      fileUrl: `/uploads/documents/${file.filename}`,
+      fileUrl: await saveObject('documents', file),
       mimeType: file.mimetype,
       fileSize: file.size,
       version: (latest?.version ?? existing.version) + 1,
@@ -360,17 +347,9 @@ export const documentService = {
       throw new ValidationError('Approved documents cannot be removed');
     }
 
-    const diskPath = path.resolve(process.cwd(), existing.fileUrl.replace(/^\//, ''));
-
+    const fileUrl = existing.fileUrl;
     await existing.destroy();
-
-    try {
-      if (fs.existsSync(diskPath)) {
-        fs.unlinkSync(diskPath);
-      }
-    } catch {
-      // ignore file cleanup errors
-    }
+    await deleteObject(fileUrl);
 
     await auditService.log({
       actorId,

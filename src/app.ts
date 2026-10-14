@@ -1,5 +1,6 @@
 import path from 'node:path';
 import express from 'express';
+import { openObject } from './modules/storage/object-storage.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -58,6 +59,20 @@ export function createApp() {
   );
 
   app.use('/uploads', express.static(path.resolve(process.cwd(), env.UPLOAD_DIR)));
+  app.get('/uploads/:folder/:filename', async (req, res, next) => {
+    try {
+      const file = await openObject(String(req.params.folder), String(req.params.filename));
+      if (!file) {
+        next();
+        return;
+      }
+      res.setHeader('Content-Type', file.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      file.stream.pipe(res);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.get('/health', (_req, res) => {
     res.json({

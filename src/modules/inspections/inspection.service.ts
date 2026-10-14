@@ -1,32 +1,15 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import multer from 'multer';
 import { Inspection, Property, User } from '../../db/models/index.js';
 import { env } from '../../config/env.js';
 import { NotFoundError, ValidationError } from '../../common/errors/AppError.js';
 import { auditService } from '../audit/audit.service.js';
+import { deleteObject, saveObject } from '../storage/object-storage.js';
 import type { CreateInspectionInput, UpdateInspectionInput } from './inspection.schema.js';
-
-const uploadRoot = path.resolve(process.cwd(), env.UPLOAD_DIR, 'inspections');
-
-if (!fs.existsSync(uploadRoot)) {
-  fs.mkdirSync(uploadRoot, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadRoot);
-  },
-  filename: (_req, file, cb) => {
-    const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}-${safe}`);
-  },
-});
 
 const imageMime = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 export const inspectionPhotoUpload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: Math.max(env.MAX_FILE_SIZE_MB, 20) * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (imageMime.has(file.mimetype)) {
@@ -144,7 +127,7 @@ export const inspectionService = {
       throw new ValidationError('Maximum 20 inspection photos allowed');
     }
 
-    const urls = files.map((file) => `/uploads/inspections/${file.filename}`);
+    const urls = await Promise.all(files.map((file) => saveObject('inspections', file)));
     await existing.update({ photos: [...current, ...urls] });
 
     await auditService.log({
@@ -178,6 +161,7 @@ export const inspectionService = {
     }
 
     await existing.update({ photos: next });
+    await deleteObject(photoUrl);
 
     await auditService.log({
       actorId,

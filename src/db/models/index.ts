@@ -11,6 +11,9 @@ import { Inspection } from './inspection.model.js';
 import { Transaction } from './transaction.model.js';
 import { AuditLog } from './audit-log.model.js';
 import { PropertyRequest } from './property-request.model.js';
+import { SavedProperty } from './saved-property.model.js';
+import { BlogPost } from './blog-post.model.js';
+import { ContactMessage } from './contact-message.model.js';
 
 User.hasMany(RefreshToken, { foreignKey: 'userId', as: 'refreshTokens' });
 RefreshToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
@@ -57,6 +60,14 @@ PropertyRequest.belongsTo(Property, { foreignKey: 'propertyId', as: 'property' }
 PropertyRequest.belongsTo(User, { foreignKey: 'buyerId', as: 'buyer' });
 User.hasMany(PropertyRequest, { foreignKey: 'buyerId', as: 'propertyRequests' });
 
+User.hasMany(SavedProperty, { foreignKey: 'userId', as: 'savedProperties' });
+SavedProperty.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Property.hasMany(SavedProperty, { foreignKey: 'propertyId', as: 'saves' });
+SavedProperty.belongsTo(Property, { foreignKey: 'propertyId', as: 'property' });
+
+User.hasMany(BlogPost, { foreignKey: 'authorId', as: 'blogPosts' });
+BlogPost.belongsTo(User, { foreignKey: 'authorId', as: 'author', onDelete: 'SET NULL' });
+
 User.hasMany(Transaction, { foreignKey: 'buyerId', as: 'buyerTransactions' });
 User.hasMany(Transaction, { foreignKey: 'propertyManagerId', as: 'managedTransactions' });
 User.hasMany(AuditLog, { foreignKey: 'actorId', as: 'auditLogs' });
@@ -73,6 +84,9 @@ export const models = {
   Inspection,
   Transaction,
   PropertyRequest,
+  SavedProperty,
+  BlogPost,
+  ContactMessage,
   AuditLog,
 };
 
@@ -82,6 +96,18 @@ export const models = {
  */
 export async function syncDatabase(): Promise<void> {
   await sequelize.authenticate();
+
+  // Postgres enums are not extended by sync({ alter }). Add SOCIETY before sync
+  // so existing databases accept the new property type.
+  const [enumRows] = await sequelize.query(
+    `SELECT 1 FROM pg_type WHERE typname = 'enum_properties_property_type'`,
+  );
+  if (Array.isArray(enumRows) && enumRows.length > 0) {
+    await sequelize.query(
+      `ALTER TYPE "enum_properties_property_type" ADD VALUE IF NOT EXISTS 'SOCIETY'`,
+    );
+  }
+
   await sequelize.sync({
     alter: env.DB_SYNC_ALTER,
     force: env.DB_SYNC_FORCE,
@@ -112,6 +138,9 @@ export {
   Inspection,
   Transaction,
   PropertyRequest,
+  SavedProperty,
+  BlogPost,
+  ContactMessage,
   AuditLog,
   sequelize,
 };

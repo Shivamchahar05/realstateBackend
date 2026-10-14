@@ -18,6 +18,7 @@ export const PROPERTY_TYPES = [
   'INDEPENDENT_HOUSE',
   'PLOT',
   'COMMERCIAL',
+  'SOCIETY',
   'OTHER',
 ] as const;
 export type PropertyType = (typeof PROPERTY_TYPES)[number];

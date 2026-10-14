@@ -13,6 +13,8 @@ export const dashboardService = {
   async getMetrics(actor?: { id: string; role: Role }) {
     const scope = actor ? assignmentWhere(actor.role, actor.id) : undefined;
     const propertyWhere = scope ?? {};
+    const isLawyer = actor?.role === 'LAWYER';
+    const isInspector = actor?.role === 'INSPECTOR';
 
     const [
       totalProperties,
@@ -24,6 +26,9 @@ export const dashboardService = {
       activeTransactions,
       completedTransactions,
       liveListings,
+      legalReviewQueue,
+      docsActionNeeded,
+      awaitingInspection,
       recentProperties,
       recentAudits,
     ] = await Promise.all([
@@ -53,9 +58,40 @@ export const dashboardService = {
         ? Promise.resolve(0)
         : Transaction.count({ where: { stage: 'POSSESSION_COMPLETED' } }),
       Property.count({ where: { ...propertyWhere, listingStatus: 'LIVE' } }),
+      Property.count({
+        where: { ...propertyWhere, verificationStatus: 'LEGAL_REVIEW' },
+      }),
+      Property.count({
+        where: {
+          ...propertyWhere,
+          verificationStatus: { [Op.in]: ['DOCUMENT_COLLECTION', 'REVIEW_REQUIRED'] },
+        },
+      }),
+      Property.count({
+        where: { ...propertyWhere, verificationStatus: 'PHYSICAL_INSPECTION' },
+      }),
       Property.findAll({
-        where: propertyWhere,
-        limit: 5,
+        where: isLawyer
+          ? {
+              ...propertyWhere,
+              verificationStatus: {
+                [Op.in]: [
+                  'LEGAL_REVIEW',
+                  'DOCUMENT_COLLECTION',
+                  'REVIEW_REQUIRED',
+                  'SUBMITTED',
+                ],
+              },
+            }
+          : isInspector
+            ? {
+                ...propertyWhere,
+                verificationStatus: {
+                  [Op.in]: ['PHYSICAL_INSPECTION', 'REVIEW_REQUIRED'],
+                },
+              }
+            : propertyWhere,
+        limit: 8,
         order: [['updatedAt', 'DESC']],
         attributes: [
           'id',
@@ -78,6 +114,7 @@ export const dashboardService = {
     ]);
 
     return {
+      role: actor?.role ?? null,
       totals: {
         totalProperties,
         verifiedProperties,
@@ -88,6 +125,9 @@ export const dashboardService = {
         sellers,
         activeTransactions,
         completedTransactions,
+        legalReviewQueue,
+        docsActionNeeded,
+        awaitingInspection,
       },
       recentProperties,
       recentAudits,

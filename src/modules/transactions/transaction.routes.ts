@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../common/middleware/asyncHandler.js';
-import { authenticate, authorize, staffRoles } from '../../common/middleware/authenticate.js';
+import { authenticate, authorize } from '../../common/middleware/authenticate.js';
 import { validate } from '../../common/middleware/validate.js';
 import { parsePagination } from '../../common/utils/helpers.js';
 import { sendSuccess } from '../../common/utils/response.js';
@@ -15,7 +15,9 @@ import { param } from '../../common/utils/params.js';
 
 const router = Router();
 
-router.use(authenticate, authorize(...staffRoles));
+const opsRoles = ['SUPER_ADMIN', 'ADMIN', 'PROPERTY_MANAGER'] as const;
+
+router.use(authenticate, authorize(...opsRoles));
 
 router.get(
   '/',

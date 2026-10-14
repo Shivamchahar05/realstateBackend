@@ -1,33 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import multer from 'multer';
 import { Property, PropertyMedia } from '../../db/models/index.js';
 import { env } from '../../config/env.js';
 import { NotFoundError, ValidationError } from '../../common/errors/AppError.js';
 import { auditService } from '../audit/audit.service.js';
 import type { MediaType } from '../../db/enums.js';
-
-const uploadRoot = path.resolve(process.cwd(), env.UPLOAD_DIR, 'media');
-
-if (!fs.existsSync(uploadRoot)) {
-  fs.mkdirSync(uploadRoot, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadRoot);
-  },
-  filename: (_req, file, cb) => {
-    const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}-${safe}`);
-  },
-});
+import { deleteObject, saveObject } from '../storage/object-storage.js';
 
 const imageMime = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const videoMime = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 
 export const mediaUpload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: Math.max(env.MAX_FILE_SIZE_MB, 50) * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (imageMime.has(file.mimetype) || videoMime.has(file.mimetype)) {
@@ -80,10 +63,11 @@ export const mediaService = {
     }
 
     const type = detectType(file.mimetype);
+    const url = await saveObject('media', file);
     const media = await PropertyMedia.create({
       propertyId,
       type,
-      url: `/uploads/media/${file.filename}`,
+      url,
       caption: caption?.trim() || null,
       sortOrder: count,
     });
@@ -105,16 +89,9 @@ export const mediaService = {
       throw new NotFoundError('Media');
     }
 
-    const diskPath = path.resolve(process.cwd(), media.url.replace(/^\//, ''));
+    const url = media.url;
     await media.destroy();
-
-    try {
-      if (fs.existsSync(diskPath)) {
-        fs.unlinkSync(diskPath);
-      }
-    } catch {
-      // ignore cleanup errors
-    }
+    await deleteObject(url);
 
     await auditService.log({
       actorId,
