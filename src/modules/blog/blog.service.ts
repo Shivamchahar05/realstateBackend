@@ -35,7 +35,7 @@ function slugify(value: string): string {
 function authorName(post: BlogPostModel): string {
   if (post.sourceUrl) return 'ET Realty';
   const author = post.get('author') as { fullName?: string } | null;
-  return author?.fullName || 'PropSure';
+  return author?.fullName || 'Titlefolio';
 }
 
 function toCard(post: BlogPostModel) {

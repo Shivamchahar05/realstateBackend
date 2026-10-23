@@ -1,17 +1,17 @@
 import { Op } from 'sequelize';
 import {
   Document,
+  Inspection,
   Property,
-  PropertyHealthReport,
   PropertyMedia,
   User,
 } from '../../db/models/index.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
+import { buildVerificationReport } from './verification-summary.js';
 
 const publicInclude = [
   { model: User, as: 'seller', attributes: ['id', 'fullName'] },
   { model: PropertyMedia, as: 'media' },
-  { model: PropertyHealthReport, as: 'healthReport' },
 ];
 
 function whatsappDigits(phone: string): string | null {
@@ -40,7 +40,7 @@ function withSellerContact(property: Property) {
     json['sellerContact'] = null;
     return json;
   }
-  const text = `Hi, I am interested in ${property.title} (${property.propertyCode}) on PropSure.`;
+  const text = `Hi, I am interested in ${property.title} (${property.propertyCode}) on Titlefolio.`;
   json['sellerContact'] = {
     maskedPhone: maskPhone(seller.phone),
     telUrl: `tel:+${digits}`,
@@ -192,13 +192,17 @@ export const catalogService = {
       include: [
         { model: User, as: 'seller', attributes: ['id', 'fullName', 'phone'] },
         { model: PropertyMedia, as: 'media' },
-        { model: PropertyHealthReport, as: 'healthReport' },
         {
           model: Document,
           as: 'documents',
-          attributes: ['id', 'category', 'title', 'status', 'version'],
+          attributes: ['category', 'status'],
           separate: true,
-          order: [['category', 'ASC']],
+        },
+        {
+          model: Inspection,
+          as: 'inspections',
+          attributes: ['status', 'completedAt'],
+          separate: true,
         },
       ],
     });
@@ -207,6 +211,21 @@ export const catalogService = {
       throw new NotFoundError('Property');
     }
 
-    return withSellerContact(property);
+    const json = withSellerContact(property);
+    const documents = (json['documents'] as { category: string; status: string }[] | undefined) ?? [];
+    const inspections =
+      (json['inspections'] as { status?: string; completedAt?: string | null }[] | undefined) ?? [];
+    const inspectionCompleted = inspections.some(
+      (visit) => visit.status === 'COMPLETED' || Boolean(visit.completedAt),
+    );
+    json['verificationReport'] = buildVerificationReport({
+      verifiedOn: (json['lastVerifiedAt'] as Date | string | null) ?? null,
+      documents,
+      inspectionCompleted,
+    });
+    delete json['documents'];
+    delete json['inspections'];
+    delete json['healthReport'];
+    return json;
   },
 };
