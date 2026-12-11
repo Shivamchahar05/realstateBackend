@@ -15,6 +15,7 @@ import propertyRequestRoutes from '../modules/property-requests/property-request
 import savedPropertyRoutes from '../modules/saved-properties/saved-property.routes.js';
 import { blogAdminRoutes, blogPublicRoutes } from '../modules/blog/blog.routes.js';
 import { contactAdminRoutes, contactPublicRoutes } from '../modules/contact/contact.routes.js';
+import chatRoutes from '../modules/chat/chat.routes.js';
 
 const apiRouter = Router();
 
@@ -27,6 +28,7 @@ apiRouter.use('/blog/admin', blogAdminRoutes);
 apiRouter.use('/blog', blogPublicRoutes);
 apiRouter.use('/contact/admin', contactAdminRoutes);
 apiRouter.use('/contact', contactPublicRoutes);
+apiRouter.use('/chat', chatRoutes);
 apiRouter.use('/users', userRoutes);
 apiRouter.use('/properties', propertyRoutes);
 apiRouter.use('/properties/:propertyId/verifications', verificationRoutes);
